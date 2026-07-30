@@ -1,0 +1,2035 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="EasyMind — 单文件专业思维导图与组织架构图编辑器">
+  <title>EasyMind · 思维导图编辑器</title>
+  <style>
+    :root {
+      --ink: #17211d;
+      --muted: #6d7772;
+      --line: #e4e8e5;
+      --line-strong: #d4dad6;
+      --panel: rgba(255,255,255,.96);
+      --paper: #f4f6f3;
+      --brand: #176b52;
+      --brand-deep: #10523f;
+      --brand-soft: #e7f3ed;
+      --accent: #ff7a59;
+      --danger: #c84343;
+      --shadow-sm: 0 1px 2px rgba(22,33,29,.05), 0 5px 16px rgba(22,33,29,.05);
+      --shadow-md: 0 12px 36px rgba(22,33,29,.12);
+      --radius: 12px;
+      --font: Inter, "SF Pro Display", "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; }
+    body {
+      font-family: var(--font);
+      color: var(--ink);
+      background: var(--paper);
+      font-size: 13px;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button, input, textarea, select { font: inherit; }
+    button { color: inherit; }
+    .app { height: 100%; display: grid; grid-template-rows: 56px 48px minmax(0, 1fr); }
+
+    .topbar {
+      display: grid;
+      grid-template-columns: minmax(250px, 1fr) auto minmax(250px, 1fr);
+      align-items: center;
+      gap: 18px;
+      padding: 0 18px;
+      background: #fff;
+      border-bottom: 1px solid var(--line);
+      z-index: 20;
+    }
+
+    .brand { display: flex; align-items: center; gap: 11px; min-width: 0; }
+    .brand-mark {
+      width: 31px; height: 31px; border-radius: 10px;
+      display: grid; place-items: center;
+      color: #fff; font-weight: 800; letter-spacing: -.5px;
+      background: var(--brand);
+      box-shadow: 0 6px 18px rgba(23,107,82,.22);
+    }
+    .brand-name { font-weight: 760; font-size: 15px; letter-spacing: -.3px; }
+    .brand-name span { color: var(--brand); }
+
+    .document-meta { display: flex; align-items: center; gap: 10px; }
+    #docTitle {
+      width: min(320px, 32vw);
+      padding: 7px 10px;
+      border: 1px solid transparent;
+      border-radius: 8px;
+      text-align: center;
+      font-weight: 650;
+      color: var(--ink);
+      background: transparent;
+      outline: none;
+    }
+    #docTitle:hover { background: #f7f8f7; }
+    #docTitle:focus { border-color: #abd3c4; background: #fff; box-shadow: 0 0 0 3px var(--brand-soft); }
+    .save-state { display: flex; align-items: center; gap: 5px; color: var(--muted); font-size: 11px; white-space: nowrap; }
+    .save-dot { width: 6px; height: 6px; border-radius: 50%; background: #36a176; }
+
+    .top-actions { display: flex; justify-content: flex-end; align-items: center; gap: 8px; }
+    .button {
+      min-height: 34px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      padding: 0 11px;
+      border: 1px solid var(--line-strong);
+      border-radius: 9px;
+      background: #fff;
+      cursor: pointer;
+      transition: .16s ease;
+      white-space: nowrap;
+    }
+    .button:hover { border-color: #b8c1bc; background: #f8faf8; transform: translateY(-1px); }
+    .button:active { transform: translateY(0); }
+    .button.primary { color: #fff; background: var(--brand); border-color: var(--brand); }
+    .button.primary:hover { background: var(--brand-deep); border-color: var(--brand-deep); }
+    .button.ghost { border-color: transparent; background: transparent; }
+    .button.danger { color: var(--danger); }
+    .button .chevron { font-size: 9px; opacity: .8; }
+    .button:disabled { opacity: .38; cursor: not-allowed; transform: none; }
+
+    .icon {
+      width: 16px; height: 16px; display: inline-grid; place-items: center;
+      font-size: 15px; line-height: 1; font-weight: 500;
+    }
+
+    .toolbar {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding: 6px 14px;
+      background: #fbfcfb;
+      border-bottom: 1px solid var(--line);
+      z-index: 18;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .toolbar::-webkit-scrollbar { display: none; }
+    .tool-btn {
+      height: 34px; min-width: 34px;
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      padding: 0 9px;
+      border: 1px solid transparent;
+      border-radius: 8px;
+      background: transparent;
+      cursor: pointer;
+      white-space: nowrap;
+      color: #3d4843;
+    }
+    .tool-btn:hover { background: #eef1ef; }
+    .tool-btn.active { color: var(--brand); background: var(--brand-soft); }
+    .tool-btn:disabled { opacity: .3; cursor: not-allowed; }
+    .tool-btn .symbol { font-size: 17px; font-weight: 400; }
+    .tool-btn .label { font-size: 12px; }
+    .separator { width: 1px; height: 22px; background: var(--line-strong); margin: 0 5px; flex: 0 0 auto; }
+    .toolbar-spacer { flex: 1; min-width: 12px; }
+    .shortcut-hint {
+      color: #7c8781; background: #f2f4f2; border: 1px solid #e3e7e4;
+      border-radius: 5px; font-size: 10px; padding: 1px 4px; margin-left: 2px;
+    }
+
+    .workspace {
+      display: grid;
+      grid-template-columns: 258px minmax(0,1fr) 286px;
+      min-height: 0;
+      position: relative;
+    }
+
+    .sidebar {
+      background: var(--panel);
+      border-right: 1px solid var(--line);
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      z-index: 12;
+    }
+    .sidebar.right { border-right: 0; border-left: 1px solid var(--line); }
+    .panel-header {
+      height: 49px; min-height: 49px;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 15px;
+      border-bottom: 1px solid var(--line);
+    }
+    .panel-title { font-size: 12px; font-weight: 700; letter-spacing: .04em; color: #424c47; }
+    .panel-subtle { font-size: 11px; color: var(--muted); }
+
+    .outline-search {
+      margin: 12px 12px 8px;
+      display: flex; align-items: center; gap: 7px;
+      padding: 8px 10px;
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      background: #f8f9f8;
+    }
+    .outline-search:focus-within { border-color: #9ecbb9; box-shadow: 0 0 0 3px var(--brand-soft); background: #fff; }
+    .outline-search input { width: 100%; border: 0; outline: 0; background: transparent; color: var(--ink); }
+    .outline-search .search-symbol { color: #89938e; }
+    #outlineTree { overflow: auto; padding: 4px 8px 18px; flex: 1; }
+    .outline-row {
+      height: 32px;
+      display: flex; align-items: center; gap: 6px;
+      padding: 0 7px;
+      border-radius: 7px;
+      cursor: pointer;
+      user-select: none;
+      color: #38433e;
+    }
+    .outline-row:hover { background: #f1f4f2; }
+    .outline-row.selected { background: var(--brand-soft); color: var(--brand-deep); font-weight: 650; }
+    .outline-toggle { width: 14px; color: #89938e; text-align: center; font-size: 10px; }
+    .outline-icon { width: 20px; text-align: center; }
+    .outline-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
+    .outline-count { color: #98a19d; font-size: 10px; }
+    .empty-search { padding: 24px 16px; color: var(--muted); text-align: center; line-height: 1.7; }
+
+    .left-footer {
+      padding: 12px;
+      border-top: 1px solid var(--line);
+    }
+    .template-card {
+      border: 1px solid #dbe5df;
+      background: linear-gradient(145deg, #f0f7f3, #fff);
+      border-radius: 11px;
+      padding: 11px;
+      cursor: pointer;
+    }
+    .template-card:hover { border-color: #a7c9ba; }
+    .template-card strong { display: block; font-size: 12px; margin-bottom: 4px; }
+    .template-card span { color: var(--muted); font-size: 11px; }
+
+    .canvas-shell {
+      min-width: 0;
+      min-height: 0;
+      position: relative;
+      overflow: hidden;
+      background-color: #f3f5f2;
+      background-image: radial-gradient(#cfd5d1 1px, transparent 1px);
+      background-size: 20px 20px;
+    }
+    .canvas-shell.theme-white { background-color: #fff; }
+    .canvas-shell.theme-night {
+      background-color: #202925;
+      background-image: radial-gradient(#46514b 1px, transparent 1px);
+    }
+    .canvas-shell.theme-warm {
+      background-color: #f8f3e8;
+      background-image: radial-gradient(#dcd3c2 1px, transparent 1px);
+    }
+    #stage { width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+    #stage.panning { cursor: grabbing; }
+    #stage.node-dragging { cursor: move; }
+    #diagramLayer { transform-origin: 0 0; }
+    .edge { fill: none; stroke-linecap: round; }
+    .mind-node { cursor: pointer; filter: drop-shadow(0 3px 5px rgba(28,44,36,.07)); }
+    .mind-node .node-surface { transition: stroke .12s ease, stroke-width .12s ease, filter .12s ease; }
+    .mind-node:hover .node-surface { stroke: #82b8a4 !important; stroke-width: 1.5; }
+    .mind-node.selected .node-surface { stroke: var(--brand) !important; stroke-width: 2.25; filter: drop-shadow(0 0 0 rgba(0,0,0,0)); }
+    .mind-node.drop-target .node-surface { stroke: var(--accent) !important; stroke-width: 3; }
+    .mind-node.drag-origin { opacity: .68; }
+    .node-title { font-family: var(--font); pointer-events: none; }
+    .node-meta { font-family: var(--font); pointer-events: none; }
+    .collapse-hit { cursor: pointer; }
+    .collapse-hit circle { transition: .15s; }
+    .collapse-hit:hover circle { fill: var(--brand) !important; stroke: var(--brand) !important; }
+    .collapse-hit:hover text { fill: #fff !important; }
+
+    .canvas-badge {
+      position: absolute;
+      top: 15px; left: 16px;
+      display: flex; align-items: center; gap: 8px;
+      padding: 7px 10px;
+      border: 1px solid rgba(213,220,216,.9);
+      border-radius: 9px;
+      background: rgba(255,255,255,.88);
+      box-shadow: var(--shadow-sm);
+      backdrop-filter: blur(8px);
+      color: #52605a;
+      pointer-events: none;
+    }
+    .layout-pill {
+      color: var(--brand-deep); font-weight: 700; font-size: 11px;
+      padding: 3px 7px; border-radius: 999px; background: var(--brand-soft);
+    }
+    .canvas-tip {
+      position: absolute;
+      left: 50%; bottom: 17px; transform: translateX(-50%);
+      display: flex; align-items: center; gap: 8px;
+      padding: 8px 12px;
+      color: #66726c;
+      border: 1px solid rgba(213,220,216,.85);
+      border-radius: 9px;
+      background: rgba(255,255,255,.9);
+      box-shadow: var(--shadow-sm);
+      backdrop-filter: blur(8px);
+      transition: .25s ease;
+      pointer-events: none;
+      white-space: nowrap;
+    }
+    .canvas-tip.hidden { opacity: 0; transform: translate(-50%, 8px); }
+    .zoom-control {
+      position: absolute;
+      right: 15px; bottom: 15px;
+      height: 36px;
+      display: flex; align-items: center;
+      border: 1px solid rgba(213,220,216,.9);
+      border-radius: 10px;
+      background: rgba(255,255,255,.92);
+      box-shadow: var(--shadow-sm);
+      overflow: hidden;
+      backdrop-filter: blur(8px);
+    }
+    .zoom-control button {
+      width: 34px; height: 34px; border: 0; background: transparent; cursor: pointer; font-size: 17px;
+    }
+    .zoom-control button:hover { background: #f0f3f1; }
+    #zoomLabel { width: 48px; text-align: center; color: #5e6964; font-size: 11px; }
+    .zoom-divider { height: 18px; width: 1px; background: var(--line); }
+    #quickEditor {
+      position: absolute; z-index: 30; display: none;
+      width: 210px; padding: 10px 12px;
+      border: 2px solid var(--brand); border-radius: 9px;
+      outline: 0; background: #fff; color: var(--ink);
+      font-weight: 650; box-shadow: var(--shadow-md);
+    }
+
+    .inspector { overflow-y: auto; flex: 1; }
+    .inspector-empty { padding: 55px 28px; text-align: center; color: var(--muted); line-height: 1.7; }
+    .empty-illustration {
+      width: 48px; height: 48px; margin: 0 auto 13px;
+      display: grid; place-items: center; border-radius: 15px;
+      color: var(--brand); background: var(--brand-soft); font-size: 23px;
+    }
+    .section { padding: 15px; border-bottom: 1px solid var(--line); }
+    .section-title {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 12px; color: #3c4742; font-size: 11px; font-weight: 750;
+      letter-spacing: .05em; text-transform: uppercase;
+    }
+    .field { margin-bottom: 11px; }
+    .field:last-child { margin-bottom: 0; }
+    .field label { display: block; margin: 0 0 6px; color: #6c7771; font-size: 11px; }
+    .field input, .field textarea, .field select {
+      width: 100%;
+      border: 1px solid var(--line-strong);
+      border-radius: 8px;
+      background: #fff;
+      color: var(--ink);
+      outline: none;
+      padding: 8px 9px;
+      transition: .15s;
+    }
+    .field textarea { min-height: 68px; resize: vertical; line-height: 1.5; }
+    .field input:focus, .field textarea:focus, .field select:focus {
+      border-color: #8fc2ae; box-shadow: 0 0 0 3px var(--brand-soft);
+    }
+    .field-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+    .color-row { display: flex; flex-wrap: wrap; gap: 8px; }
+    .color-swatch {
+      width: 25px; height: 25px; border-radius: 8px;
+      border: 2px solid #fff; box-shadow: 0 0 0 1px #d5dad7;
+      cursor: pointer; position: relative;
+    }
+    .color-swatch.active::after {
+      content: "✓"; position: absolute; inset: 0; display: grid; place-items: center;
+      color: #fff; font-size: 12px; font-weight: 800; text-shadow: 0 1px 3px rgba(0,0,0,.35);
+    }
+    .progress-wrap { display: flex; align-items: center; gap: 10px; }
+    .progress-wrap input { padding: 0; flex: 1; accent-color: var(--brand); }
+    .progress-value { width: 36px; font-size: 11px; color: var(--muted); text-align: right; }
+    .setting-toggle {
+      display: flex; align-items: center; justify-content: space-between;
+      min-height: 32px; color: #4a554f;
+    }
+    .switch {
+      width: 34px; height: 20px; padding: 2px;
+      border: 0; border-radius: 999px; background: #cbd2ce; cursor: pointer;
+    }
+    .switch::after {
+      content: ""; display: block; width: 16px; height: 16px;
+      border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.16);
+      transition: transform .18s;
+    }
+    .switch.on { background: var(--brand); }
+    .switch.on::after { transform: translateX(14px); }
+
+    .popover {
+      position: fixed;
+      min-width: 210px;
+      padding: 7px;
+      border: 1px solid var(--line);
+      border-radius: 11px;
+      background: #fff;
+      box-shadow: var(--shadow-md);
+      z-index: 100;
+      display: none;
+    }
+    .popover.open { display: block; animation: pop .13s ease-out; }
+    @keyframes pop { from { transform: translateY(-4px); opacity: 0; } }
+    .menu-item {
+      width: 100%; min-height: 38px;
+      display: flex; align-items: center; gap: 10px;
+      padding: 6px 9px; border: 0; border-radius: 7px;
+      background: transparent; cursor: pointer; text-align: left;
+    }
+    .menu-item:hover { background: #f1f4f2; }
+    .menu-icon {
+      width: 28px; height: 28px; display: grid; place-items: center;
+      border-radius: 8px; background: #edf3ef; color: var(--brand); font-weight: 750; font-size: 11px;
+    }
+    .menu-copy { flex: 1; }
+    .menu-copy strong { display: block; font-size: 12px; font-weight: 650; }
+    .menu-copy small { display: block; margin-top: 2px; color: var(--muted); font-size: 10px; }
+    .menu-key { color: #929b96; font-size: 10px; }
+    .menu-separator { height: 1px; margin: 6px 4px; background: var(--line); }
+
+    .modal-backdrop {
+      position: fixed; inset: 0; display: none; place-items: center;
+      padding: 24px; background: rgba(17,27,22,.38); backdrop-filter: blur(3px); z-index: 200;
+    }
+    .modal-backdrop.open { display: grid; }
+    .modal {
+      width: min(680px, 100%);
+      max-height: min(720px, 90vh);
+      display: flex; flex-direction: column;
+      border-radius: 17px;
+      background: #fff;
+      box-shadow: 0 24px 80px rgba(15,30,22,.24);
+      overflow: hidden;
+      animation: modalIn .18s ease-out;
+    }
+    @keyframes modalIn { from { opacity: 0; transform: translateY(10px) scale(.985); } }
+    .modal-head {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 18px 20px; border-bottom: 1px solid var(--line);
+    }
+    .modal-head h2 { margin: 0; font-size: 17px; letter-spacing: -.3px; }
+    .modal-head p { margin: 4px 0 0; color: var(--muted); font-size: 11px; }
+    .close-btn { width: 32px; height: 32px; border: 0; border-radius: 8px; background: #f1f3f2; cursor: pointer; font-size: 17px; }
+    .modal-body { padding: 18px 20px 22px; overflow: auto; }
+    .template-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .template-option {
+      position: relative; min-height: 145px;
+      padding: 15px; text-align: left;
+      border: 1px solid var(--line);
+      border-radius: 13px; background: #fff; cursor: pointer;
+      overflow: hidden;
+    }
+    .template-option:hover { border-color: #91bdaa; box-shadow: 0 8px 25px rgba(23,107,82,.09); transform: translateY(-1px); }
+    .template-preview {
+      height: 72px; margin-bottom: 12px; position: relative;
+      border-radius: 8px; background: #f5f7f5;
+      background-image: radial-gradient(#d7ddd9 1px, transparent 1px); background-size: 12px 12px;
+      overflow: hidden;
+    }
+    .mini-node { position: absolute; height: 13px; border-radius: 4px; background: #fff; border: 1px solid #d4ded8; box-shadow: 0 2px 5px rgba(0,0,0,.06); }
+    .mini-node.root { background: var(--brand); border-color: var(--brand); }
+    .template-option strong { display: block; margin-bottom: 4px; }
+    .template-option span { color: var(--muted); font-size: 11px; }
+    .key-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 28px; }
+    .key-row { display: flex; align-items: center; justify-content: space-between; min-height: 40px; border-bottom: 1px solid #eef0ef; color: #4c5751; }
+    kbd { padding: 3px 7px; border: 1px solid #d8ddda; border-bottom-width: 2px; border-radius: 6px; background: #f7f8f7; font-size: 10px; color: #59635e; }
+
+    .toast-stack { position: fixed; right: 18px; top: 116px; z-index: 400; display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
+    .toast {
+      min-width: 230px; max-width: 340px;
+      display: flex; align-items: center; gap: 9px;
+      padding: 11px 13px;
+      border: 1px solid #dce3df; border-radius: 10px;
+      background: #fff; box-shadow: var(--shadow-md);
+      animation: toastIn .2s ease-out;
+    }
+    .toast.ok::before { content: "✓"; color: #fff; background: var(--brand); }
+    .toast.warn::before { content: "!"; color: #fff; background: var(--accent); }
+    .toast::before { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: 11px; flex: 0 0 auto; }
+    .toast.out { opacity: 0; transform: translateX(10px); transition: .2s; }
+    @keyframes toastIn { from { opacity: 0; transform: translateX(12px); } }
+
+    .context-menu { min-width: 180px; }
+    .context-menu .menu-item { min-height: 33px; }
+
+    @media (max-width: 1180px) {
+      .workspace { grid-template-columns: 224px minmax(0,1fr) 260px; }
+      .topbar { grid-template-columns: 1fr auto 1fr; }
+      .brand-name { display: none; }
+    }
+    @media (max-width: 930px) {
+      .workspace { grid-template-columns: 210px minmax(0,1fr); }
+      .sidebar.right { display: none; }
+      .tool-btn .label, .shortcut-hint { display: none; }
+    }
+    @media (max-width: 680px) {
+      .app { grid-template-rows: 54px 46px minmax(0,1fr); }
+      .topbar { grid-template-columns: auto minmax(0,1fr) auto; padding: 0 10px; gap: 8px; }
+      .save-state, #importBtn span:last-child, #exportBtn > span:nth-child(2) { display: none; }
+      #docTitle { width: 100%; }
+      .workspace { grid-template-columns: 1fr; }
+      .sidebar.left { display: none; }
+      .canvas-badge { top: 10px; left: 10px; }
+      .canvas-tip { display: none; }
+      .template-grid, .key-grid { grid-template-columns: 1fr; }
+    }
+    @media print {
+      .topbar, .toolbar, .sidebar, .canvas-badge, .canvas-tip, .zoom-control { display: none !important; }
+      .app, .workspace, .canvas-shell { display: block; height: 100%; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand" aria-label="EasyMind">
+        <div class="brand-mark">E</div>
+        <div class="brand-name">Easy<span>Mind</span></div>
+      </div>
+      <div class="document-meta">
+        <input id="docTitle" value="2026 产品增长规划" aria-label="文档标题">
+        <div class="save-state" title="内容自动保存在当前浏览器">
+          <span class="save-dot"></span><span id="saveText">已自动保存</span>
+        </div>
+      </div>
+      <div class="top-actions">
+        <button class="button" id="importBtn" title="导入 EasyMind JSON">
+          <span class="icon">↥</span><span>导入</span>
+        </button>
+        <button class="button primary" id="exportBtn" aria-haspopup="menu" aria-expanded="false">
+          <span class="icon">↧</span><span>导出</span><span class="chevron">▼</span>
+        </button>
+      </div>
+    </header>
+
+    <nav class="toolbar" aria-label="编辑工具栏">
+      <button class="tool-btn" id="undoBtn" title="撤销 (Ctrl+Z)"><span class="symbol">↶</span></button>
+      <button class="tool-btn" id="redoBtn" title="重做 (Ctrl+Shift+Z)"><span class="symbol">↷</span></button>
+      <span class="separator"></span>
+      <button class="tool-btn" id="addChildBtn" title="添加子主题 (Tab)">
+        <span class="symbol">⊕</span><span class="label">子主题</span><span class="shortcut-hint">Tab</span>
+      </button>
+      <button class="tool-btn" id="addSiblingBtn" title="添加同级主题 (Enter)">
+        <span class="symbol">⊞</span><span class="label">同级</span><span class="shortcut-hint">Enter</span>
+      </button>
+      <button class="tool-btn" id="deleteBtn" title="删除所选节点 (Delete)">
+        <span class="symbol">⌫</span><span class="label">删除</span>
+      </button>
+      <span class="separator"></span>
+      <button class="tool-btn active" id="mindLayoutBtn" title="思维导图布局">
+        <span class="symbol">⌘</span><span class="label">思维导图</span>
+      </button>
+      <button class="tool-btn" id="orgLayoutBtn" title="组织架构布局">
+        <span class="symbol">♙</span><span class="label">组织架构</span>
+      </button>
+      <span class="separator"></span>
+      <button class="tool-btn" id="collapseBtn" title="折叠或展开当前分支"><span class="symbol">⋯</span><span class="label">折叠</span></button>
+      <button class="tool-btn" id="fitBtn" title="适应画布"><span class="symbol">⌗</span><span class="label">适应画布</span></button>
+      <div class="toolbar-spacer"></div>
+      <button class="tool-btn" id="templatesBtn" title="模板"><span class="symbol">▦</span><span class="label">模板</span></button>
+      <button class="tool-btn" id="shortcutsBtn" title="快捷键"><span class="symbol">?</span></button>
+    </nav>
+
+    <main class="workspace">
+      <aside class="sidebar left" aria-label="导图大纲">
+        <div class="panel-header">
+          <span class="panel-title">内容大纲</span>
+          <span class="panel-subtle" id="nodeCount">0 个节点</span>
+        </div>
+        <label class="outline-search">
+          <span class="search-symbol">⌕</span>
+          <input id="outlineSearch" placeholder="搜索主题…" aria-label="搜索主题">
+        </label>
+        <div id="outlineTree" role="tree"></div>
+        <div class="left-footer">
+          <div class="template-card" id="templateCard" role="button" tabindex="0">
+            <strong>▦ 从模板开始</strong>
+            <span>思维导图、组织架构、项目复盘</span>
+          </div>
+        </div>
+      </aside>
+
+      <section class="canvas-shell" id="canvasShell" aria-label="思维导图画布">
+        <svg id="stage" role="application" aria-label="可缩放和拖动的思维导图">
+          <g id="canvasGroup">
+            <g id="diagramLayer"></g>
+          </g>
+        </svg>
+        <div class="canvas-badge">
+          <span class="layout-pill" id="layoutBadge">左右发散</span>
+          <span id="canvasSummary">拖动空白处平移画布</span>
+        </div>
+        <div class="canvas-tip" id="canvasTip">双击节点编辑文字 · 拖到另一个节点可调整层级</div>
+        <div class="zoom-control" aria-label="缩放控制">
+          <button id="zoomOutBtn" title="缩小">−</button>
+          <span class="zoom-divider"></span>
+          <span id="zoomLabel">100%</span>
+          <span class="zoom-divider"></span>
+          <button id="zoomInBtn" title="放大">＋</button>
+        </div>
+        <input id="quickEditor" aria-label="快速编辑节点">
+      </section>
+
+      <aside class="sidebar right" aria-label="属性面板">
+        <div class="panel-header">
+          <span class="panel-title">属性面板</span>
+          <span class="panel-subtle" id="selectedDepth">未选择</span>
+        </div>
+        <div class="inspector" id="inspector"></div>
+      </aside>
+    </main>
+  </div>
+
+  <input type="file" id="fileInput" accept=".json,application/json" hidden>
+
+  <div class="popover" id="exportMenu" role="menu">
+    <button class="menu-item" data-export="png">
+      <span class="menu-icon">PNG</span><span class="menu-copy"><strong>高清图片</strong><small>2 倍分辨率透明细节</small></span>
+    </button>
+    <button class="menu-item" data-export="svg">
+      <span class="menu-icon">SVG</span><span class="menu-copy"><strong>矢量图形</strong><small>适合打印与二次编辑</small></span>
+    </button>
+    <button class="menu-item" data-export="json">
+      <span class="menu-icon">{ }</span><span class="menu-copy"><strong>EasyMind JSON</strong><small>保留全部结构与样式</small></span>
+    </button>
+    <div class="menu-separator"></div>
+    <button class="menu-item" data-export="html">
+      <span class="menu-icon">HTML</span><span class="menu-copy"><strong>网页快照</strong><small>可直接分享和浏览</small></span>
+    </button>
+    <button class="menu-item" data-export="md">
+      <span class="menu-icon">MD</span><span class="menu-copy"><strong>Markdown 大纲</strong><small>适合文档和知识库</small></span>
+    </button>
+  </div>
+
+  <div class="popover context-menu" id="contextMenu" role="menu">
+    <button class="menu-item" data-action="edit"><span class="menu-icon">✎</span><span class="menu-copy"><strong>编辑文字</strong></span><span class="menu-key">F2</span></button>
+    <button class="menu-item" data-action="child"><span class="menu-icon">＋</span><span class="menu-copy"><strong>添加子主题</strong></span><span class="menu-key">Tab</span></button>
+    <button class="menu-item" data-action="sibling"><span class="menu-icon">＋</span><span class="menu-copy"><strong>添加同级主题</strong></span><span class="menu-key">Enter</span></button>
+    <button class="menu-item" data-action="duplicate"><span class="menu-icon">⧉</span><span class="menu-copy"><strong>复制分支</strong></span></button>
+    <div class="menu-separator"></div>
+    <button class="menu-item" data-action="collapse"><span class="menu-icon">⋯</span><span class="menu-copy"><strong>折叠 / 展开</strong></span></button>
+    <button class="menu-item danger" data-action="delete"><span class="menu-icon">⌫</span><span class="menu-copy"><strong>删除节点</strong></span><span class="menu-key">Del</span></button>
+  </div>
+
+  <div class="modal-backdrop" id="templatesModal" role="dialog" aria-modal="true" aria-labelledby="templatesTitle">
+    <div class="modal">
+      <div class="modal-head">
+        <div><h2 id="templatesTitle">选择一个模板</h2><p>模板将替换当前画布，你仍可通过撤销恢复</p></div>
+        <button class="close-btn" data-close="templatesModal" aria-label="关闭">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="template-grid">
+          <button class="template-option" data-template="blank">
+            <div class="template-preview">
+              <i class="mini-node root" style="width:64px;left:calc(50% - 32px);top:29px"></i>
+              <i class="mini-node" style="width:44px;left:14%;top:10px"></i><i class="mini-node" style="width:44px;left:14%;top:50px"></i>
+              <i class="mini-node" style="width:44px;right:14%;top:10px"></i><i class="mini-node" style="width:44px;right:14%;top:50px"></i>
+            </div>
+            <strong>空白思维导图</strong><span>从一个中心主题自由发散</span>
+          </button>
+          <button class="template-option" data-template="growth">
+            <div class="template-preview">
+              <i class="mini-node root" style="width:62px;left:10px;top:29px"></i>
+              <i class="mini-node" style="width:52px;left:39%;top:9px"></i><i class="mini-node" style="width:52px;left:39%;top:49px"></i>
+              <i class="mini-node" style="width:42px;right:9px;top:4px"></i><i class="mini-node" style="width:42px;right:9px;top:29px"></i><i class="mini-node" style="width:42px;right:9px;top:54px"></i>
+            </div>
+            <strong>产品增长规划</strong><span>目标、策略、指标与里程碑</span>
+          </button>
+          <button class="template-option" data-template="org">
+            <div class="template-preview">
+              <i class="mini-node root" style="width:58px;left:calc(50% - 29px);top:7px"></i>
+              <i class="mini-node" style="width:48px;left:10%;top:34px"></i><i class="mini-node" style="width:48px;left:calc(50% - 24px);top:34px"></i><i class="mini-node" style="width:48px;right:10%;top:34px"></i>
+              <i class="mini-node" style="width:34px;left:15%;top:58px"></i><i class="mini-node" style="width:34px;right:15%;top:58px"></i>
+            </div>
+            <strong>企业组织架构</strong><span>角色、部门与汇报关系</span>
+          </button>
+          <button class="template-option" data-template="retro">
+            <div class="template-preview">
+              <i class="mini-node root" style="width:64px;left:calc(50% - 32px);top:29px;background:#ff7a59;border-color:#ff7a59"></i>
+              <i class="mini-node" style="width:48px;left:7%;top:13px"></i><i class="mini-node" style="width:48px;left:7%;top:49px"></i>
+              <i class="mini-node" style="width:48px;right:7%;top:13px"></i><i class="mini-node" style="width:48px;right:7%;top:49px"></i>
+            </div>
+            <strong>项目复盘</strong><span>成果、问题、洞察与行动项</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="shortcutsModal" role="dialog" aria-modal="true" aria-labelledby="shortcutsTitle">
+    <div class="modal" style="width:min(590px,100%)">
+      <div class="modal-head">
+        <div><h2 id="shortcutsTitle">快捷键</h2><p>熟练使用键盘，让思路保持连贯</p></div>
+        <button class="close-btn" data-close="shortcutsModal" aria-label="关闭">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="key-grid">
+          <div class="key-row"><span>添加子主题</span><kbd>Tab</kbd></div>
+          <div class="key-row"><span>添加同级主题</span><kbd>Enter</kbd></div>
+          <div class="key-row"><span>编辑节点</span><kbd>F2</kbd></div>
+          <div class="key-row"><span>删除节点</span><kbd>Delete</kbd></div>
+          <div class="key-row"><span>撤销</span><kbd>Ctrl + Z</kbd></div>
+          <div class="key-row"><span>重做</span><kbd>Ctrl + Shift + Z</kbd></div>
+          <div class="key-row"><span>复制分支</span><kbd>Ctrl + D</kbd></div>
+          <div class="key-row"><span>适应画布</span><kbd>Ctrl + 0</kbd></div>
+          <div class="key-row"><span>缩放</span><kbd>Ctrl + 滚轮</kbd></div>
+          <div class="key-row"><span>取消操作</span><kbd>Esc</kbd></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast-stack" id="toastStack" aria-live="polite"></div>
+
+  <script>
+  (() => {
+    "use strict";
+
+    const SVG_NS = "http://www.w3.org/2000/svg";
+    const STORAGE_KEY = "easymind.document.v1";
+    const palette = ["#176b52", "#2878b5", "#6d57b5", "#d16445", "#ca8a20", "#3b8f91", "#68746e", "#b84f71"];
+    const edgePalette = ["#73aa96", "#6da4cb", "#9586c9", "#dc917b", "#d3aa58", "#6eabad", "#929c97", "#ce849d"];
+    const $ = (selector, root = document) => root.querySelector(selector);
+    const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
+    const el = (name, attrs = {}) => {
+      const node = document.createElementNS(SVG_NS, name);
+      Object.entries(attrs).forEach(([key, value]) => node.setAttribute(key, value));
+      return node;
+    };
+
+    const uid = () => "n_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+    const clone = value => JSON.parse(JSON.stringify(value));
+    const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
+    const safeText = value => String(value ?? "").replace(/[<>]/g, "");
+    const fileSafe = value => (value || "EasyMind").replace(/[\\/:*?"<>|]/g, "_").slice(0, 80);
+
+    function node(text, children = [], extra = {}) {
+      return {
+        id: uid(), text, icon: "", note: "", link: "", color: "", shape: "round",
+        priority: "none", progress: 0, collapsed: false,
+        role: "", department: "", email: "", side: "",
+        children, ...extra
+      };
+    }
+
+    function growthTemplate() {
+      const root = node("2026 产品增长规划", [
+        node("战略目标", [
+          node("年度 ARR 达到 5000 万", [], { icon: "◎", priority: "high", progress: 68 }),
+          node("企业客户占比提升至 45%", [], { icon: "↗", progress: 42 }),
+          node("NPS 稳定在 60+", [], { icon: "♡", progress: 75 })
+        ], { icon: "◈", color: "#176b52", side: "left" }),
+        node("产品策略", [
+          node("AI 助手 2.0", [
+            node("智能工作流", [], { progress: 60 }),
+            node("知识库问答", [], { progress: 85 })
+          ], { priority: "high" }),
+          node("团队协作空间", [], { progress: 35 }),
+          node("开放 API 与生态", [], { progress: 20 })
+        ], { icon: "✦", color: "#2878b5", side: "right" }),
+        node("市场增长", [
+          node("行业解决方案", [], { note: "聚焦制造、零售与专业服务三个行业" }),
+          node("伙伴联合营销"),
+          node("内容增长引擎")
+        ], { icon: "↗", color: "#d16445", side: "left" }),
+        node("关键里程碑", [
+          node("Q1 · 核心体验升级", [], { progress: 100 }),
+          node("Q2 · 企业版发布", [], { progress: 70, priority: "high" }),
+          node("Q3 · 海外市场验证", [], { progress: 25 }),
+          node("Q4 · 规模化增长", [], { progress: 0 })
+        ], { icon: "◆", color: "#6d57b5", side: "right" })
+      ], { icon: "✺", color: "#176b52", shape: "round" });
+      return { title: "2026 产品增长规划", layout: "mind", theme: "paper", lineStyle: "curve", root };
+    }
+
+    function orgTemplate() {
+      const root = node("林致远", [
+        node("周岚", [
+          node("赵晨", [], { role: "产品负责人", department: "产品一组", email: "chen.zhao@company.cn" }),
+          node("陈可", [], { role: "产品负责人", department: "产品二组", email: "ke.chen@company.cn" })
+        ], { role: "产品副总裁", department: "产品中心", color: "#2878b5" }),
+        node("顾明", [
+          node("秦昊", [], { role: "研发总监", department: "平台研发" }),
+          node("方妍", [], { role: "研发总监", department: "应用研发" }),
+          node("沈凌", [], { role: "质量负责人", department: "质量与效能" })
+        ], { role: "技术副总裁", department: "技术中心", color: "#6d57b5" }),
+        node("许宁", [
+          node("叶凡", [], { role: "市场总监", department: "品牌市场" }),
+          node("罗琪", [], { role: "销售总监", department: "销售部" })
+        ], { role: "增长副总裁", department: "增长中心", color: "#d16445" })
+      ], { role: "首席执行官 CEO", department: "管理层", color: "#176b52", icon: "林" });
+      return { title: "企业组织架构", layout: "org", theme: "paper", lineStyle: "elbow", root };
+    }
+
+    function blankTemplate() {
+      return {
+        title: "未命名思维导图", layout: "mind", theme: "paper", lineStyle: "curve",
+        root: node("中心主题", [node("分支主题", [], { side: "left" }), node("分支主题", [], { side: "right" })], { color: "#176b52" })
+      };
+    }
+
+    function retroTemplate() {
+      return {
+        title: "项目复盘", layout: "mind", theme: "warm", lineStyle: "curve",
+        root: node("项目复盘", [
+          node("做得好的", [node("关键目标按期达成"), node("跨团队协作顺畅"), node("用户反馈积极")], { color: "#176b52", side: "left", icon: "✓" }),
+          node("待改进的", [node("需求评审不够充分"), node("风险识别偏晚")], { color: "#d16445", side: "right", icon: "△" }),
+          node("关键洞察", [node("聚焦比功能数量重要"), node("提前验证降低返工")], { color: "#6d57b5", side: "left", icon: "✦" }),
+          node("下一步行动", [node("建立周度风险清单", [], { priority: "high" }), node("上线用户共创机制")], { color: "#2878b5", side: "right", icon: "→" })
+        ], { color: "#d16445", icon: "↻" })
+      };
+    }
+
+    const templates = { blank: blankTemplate, growth: growthTemplate, org: orgTemplate, retro: retroTemplate };
+
+    let state = {
+      ...growthTemplate(),
+      selectedId: null,
+      view: { zoom: 1, panX: 0, panY: 0 },
+      firstFit: true
+    };
+    state.selectedId = state.root.id;
+    let undoStack = [];
+    let redoStack = [];
+    let positions = new Map();
+    let bounds = { minX: -100, minY: -100, maxX: 100, maxY: 100 };
+    let dragging = null;
+    let persistTimer = null;
+    let lastContextPoint = null;
+
+    function walk(root, callback, parent = null, depth = 0) {
+      callback(root, parent, depth);
+      (root.children || []).forEach(child => walk(child, callback, root, depth + 1));
+    }
+
+    function countNodes() {
+      let count = 0;
+      walk(state.root, () => count++);
+      return count;
+    }
+
+    function findNode(id, root = state.root, parent = null, depth = 0) {
+      if (root.id === id) return { node: root, parent, depth };
+      for (const child of root.children || []) {
+        const found = findNode(id, child, root, depth + 1);
+        if (found) return found;
+      }
+      return null;
+    }
+
+    function containsNode(root, id) {
+      if (root.id === id) return true;
+      return (root.children || []).some(child => containsNode(child, id));
+    }
+
+    function normalizeNode(raw, seen = new Set()) {
+      const id = raw && raw.id && !seen.has(String(raw.id)) ? String(raw.id) : uid();
+      seen.add(id);
+      const normalized = {
+        id,
+        text: safeText(raw?.text || raw?.name || raw?.title || "未命名主题").slice(0, 160),
+        icon: safeText(raw?.icon || "").slice(0, 4),
+        note: String(raw?.note || raw?.notes || "").slice(0, 5000),
+        link: String(raw?.link || "").slice(0, 1000),
+        color: /^#[0-9a-f]{6}$/i.test(raw?.color || "") ? raw.color : "",
+        shape: ["round", "pill", "sharp"].includes(raw?.shape) ? raw.shape : "round",
+        priority: ["none", "low", "medium", "high"].includes(raw?.priority) ? raw.priority : "none",
+        progress: clamp(Number(raw?.progress) || 0, 0, 100),
+        collapsed: Boolean(raw?.collapsed),
+        role: safeText(raw?.role || raw?.position || "").slice(0, 120),
+        department: safeText(raw?.department || raw?.dept || "").slice(0, 120),
+        email: safeText(raw?.email || "").slice(0, 180),
+        side: ["left", "right"].includes(raw?.side) ? raw.side : "",
+        children: []
+      };
+      const children = Array.isArray(raw?.children) ? raw.children : [];
+      normalized.children = children.slice(0, 500).map(child => normalizeNode(child, seen));
+      return normalized;
+    }
+
+    function coreSnapshot() {
+      return JSON.stringify({
+        version: 1,
+        app: "EasyMind",
+        title: state.title,
+        layout: state.layout,
+        theme: state.theme,
+        lineStyle: state.lineStyle,
+        root: state.root
+      });
+    }
+
+    function applySnapshot(snapshot, keepView = true) {
+      const data = typeof snapshot === "string" ? JSON.parse(snapshot) : snapshot;
+      const previousView = state.view;
+      state.title = safeText(data.title || "未命名思维导图").slice(0, 120);
+      state.layout = data.layout === "org" ? "org" : "mind";
+      state.theme = ["paper", "white", "night", "warm"].includes(data.theme) ? data.theme : "paper";
+      state.lineStyle = ["curve", "straight", "elbow"].includes(data.lineStyle) ? data.lineStyle : (state.layout === "org" ? "elbow" : "curve");
+      state.root = normalizeNode(data.root || data);
+      state.selectedId = state.root.id;
+      state.view = keepView ? previousView : { zoom: 1, panX: 0, panY: 0 };
+      state.firstFit = !keepView;
+    }
+
+    function mutate(callback, options = {}) {
+      if (options.history !== false) {
+        undoStack.push(coreSnapshot());
+        if (undoStack.length > 80) undoStack.shift();
+        redoStack = [];
+      }
+      callback();
+      schedulePersist();
+      renderAll();
+    }
+
+    function undo() {
+      if (!undoStack.length) return;
+      redoStack.push(coreSnapshot());
+      const snapshot = undoStack.pop();
+      applySnapshot(snapshot);
+      schedulePersist();
+      renderAll();
+      toast("已撤销上一步操作");
+    }
+
+    function redo() {
+      if (!redoStack.length) return;
+      undoStack.push(coreSnapshot());
+      const snapshot = redoStack.pop();
+      applySnapshot(snapshot);
+      schedulePersist();
+      renderAll();
+      toast("已恢复操作");
+    }
+
+    function schedulePersist() {
+      $("#saveText").textContent = "正在保存…";
+      clearTimeout(persistTimer);
+      persistTimer = setTimeout(() => {
+        try {
+          localStorage.setItem(STORAGE_KEY, coreSnapshot());
+          $("#saveText").textContent = "已自动保存";
+        } catch {
+          $("#saveText").textContent = "本地保存受限";
+        }
+      }, 300);
+    }
+
+    function loadLocal() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (!saved) return;
+        applySnapshot(saved, false);
+      } catch {
+        // Keep the built-in example when browser storage is unavailable.
+      }
+    }
+
+    function dimensions(item, depth) {
+      if (state.layout === "org") return { w: depth === 0 ? 236 : 214, h: 92 };
+      if (depth === 0) return { w: 236, h: 76 };
+      const extra = item.note || item.link || item.progress > 0 ? 8 : 0;
+      return { w: depth === 1 ? 196 : 178, h: 60 + extra };
+    }
+
+    function visibleChildren(item) {
+      return item.collapsed ? [] : (item.children || []);
+    }
+
+    function layoutMind() {
+      positions = new Map();
+      const rootDim = dimensions(state.root, 0);
+      positions.set(state.root.id, { x: 0, y: 0, ...rootDim, depth: 0, side: "root", parentId: null });
+      const top = visibleChildren(state.root);
+      const left = [];
+      const right = [];
+      top.forEach((child, index) => {
+        let side = child.side;
+        if (!side) side = index % 2 === 0 ? "right" : "left";
+        (side === "left" ? left : right).push(child);
+      });
+
+      const branchHeight = (item, depth) => {
+        const dim = dimensions(item, depth);
+        const children = visibleChildren(item);
+        if (!children.length) return dim.h;
+        const sum = children.reduce((total, child) => total + branchHeight(child, depth + 1), 0) + Math.max(0, children.length - 1) * 28;
+        return Math.max(dim.h, sum);
+      };
+
+      const placeBranch = (item, parentPosition, side, centerY, depth) => {
+        const dim = dimensions(item, depth);
+        const x = parentPosition.x + (side === "right" ? 1 : -1) * (parentPosition.w / 2 + dim.w / 2 + (depth === 1 ? 110 : 82));
+        const position = { x, y: centerY, ...dim, depth, side, parentId: parentPosition.id };
+        positions.set(item.id, position);
+        position.id = item.id;
+        const children = visibleChildren(item);
+        if (!children.length) return;
+        const heights = children.map(child => branchHeight(child, depth + 1));
+        const total = heights.reduce((a, b) => a + b, 0) + (children.length - 1) * 28;
+        let cursor = centerY - total / 2;
+        children.forEach((child, index) => {
+          const childCenter = cursor + heights[index] / 2;
+          placeBranch(child, position, side, childCenter, depth + 1);
+          cursor += heights[index] + 28;
+        });
+      };
+
+      const placeSide = (items, side) => {
+        if (!items.length) return;
+        const heights = items.map(item => branchHeight(item, 1));
+        const total = heights.reduce((a, b) => a + b, 0) + (items.length - 1) * 42;
+        let cursor = -total / 2;
+        items.forEach((item, index) => {
+          const center = cursor + heights[index] / 2;
+          const rootPosition = { id: state.root.id, x: 0, y: 0, ...rootDim };
+          placeBranch(item, rootPosition, side, center, 1);
+          cursor += heights[index] + 42;
+        });
+      };
+
+      placeSide(left, "left");
+      placeSide(right, "right");
+    }
+
+    function layoutOrg() {
+      positions = new Map();
+      const gapX = 34;
+      const gapY = 88;
+      const subtreeWidth = (item, depth) => {
+        const dim = dimensions(item, depth);
+        const children = visibleChildren(item);
+        if (!children.length) return dim.w;
+        const childWidths = children.map(child => subtreeWidth(child, depth + 1));
+        return Math.max(dim.w, childWidths.reduce((a, b) => a + b, 0) + gapX * (children.length - 1));
+      };
+
+      const place = (item, centerX, y, depth, parentId = null) => {
+        const dim = dimensions(item, depth);
+        positions.set(item.id, { id: item.id, x: centerX, y, ...dim, depth, side: "down", parentId });
+        const children = visibleChildren(item);
+        if (!children.length) return;
+        const widths = children.map(child => subtreeWidth(child, depth + 1));
+        const total = widths.reduce((a, b) => a + b, 0) + gapX * (children.length - 1);
+        let cursor = centerX - total / 2;
+        children.forEach((child, index) => {
+          const childX = cursor + widths[index] / 2;
+          const childDim = dimensions(child, depth + 1);
+          place(child, childX, y + dim.h / 2 + gapY + childDim.h / 2, depth + 1, item.id);
+          cursor += widths[index] + gapX;
+        });
+      };
+
+      place(state.root, 0, 0, 0);
+    }
+
+    function calculateBounds() {
+      if (!positions.size) return;
+      const all = [...positions.values()];
+      bounds = {
+        minX: Math.min(...all.map(p => p.x - p.w / 2)),
+        minY: Math.min(...all.map(p => p.y - p.h / 2)),
+        maxX: Math.max(...all.map(p => p.x + p.w / 2)),
+        maxY: Math.max(...all.map(p => p.y + p.h / 2))
+      };
+    }
+
+    function effectiveColor(item, position) {
+      if (item.color) return item.color;
+      if (position.depth === 0) return "#176b52";
+      const topLevel = getTopLevelAncestor(item.id);
+      if (topLevel?.color) return topLevel.color;
+      const index = state.root.children.findIndex(child => child.id === topLevel?.id);
+      return palette[(index < 0 ? position.depth : index) % palette.length];
+    }
+
+    function getTopLevelAncestor(id) {
+      let result = null;
+      for (const child of state.root.children || []) {
+        if (containsNode(child, id)) { result = child; break; }
+      }
+      return result;
+    }
+
+    function edgePath(parent, child) {
+      if (state.layout === "org") {
+        const x1 = parent.x;
+        const y1 = parent.y + parent.h / 2;
+        const x2 = child.x;
+        const y2 = child.y - child.h / 2;
+        if (state.lineStyle === "straight") return `M ${x1} ${y1} L ${x2} ${y2}`;
+        const mid = y1 + (y2 - y1) * .45;
+        if (state.lineStyle === "curve") return `M ${x1} ${y1} C ${x1} ${mid}, ${x2} ${mid}, ${x2} ${y2}`;
+        return `M ${x1} ${y1} L ${x1} ${mid} L ${x2} ${mid} L ${x2} ${y2}`;
+      }
+      const right = child.side === "right";
+      const x1 = parent.x + (right ? parent.w / 2 : -parent.w / 2);
+      const y1 = parent.y;
+      const x2 = child.x + (right ? -child.w / 2 : child.w / 2);
+      const y2 = child.y;
+      if (state.lineStyle === "straight") return `M ${x1} ${y1} L ${x2} ${y2}`;
+      if (state.lineStyle === "elbow") {
+        const mid = x1 + (x2 - x1) * .5;
+        return `M ${x1} ${y1} L ${mid} ${y1} L ${mid} ${y2} L ${x2} ${y2}`;
+      }
+      const bend = Math.max(40, Math.abs(x2 - x1) * .5);
+      return `M ${x1} ${y1} C ${x1 + (right ? bend : -bend)} ${y1}, ${x2 - (right ? bend : -bend)} ${y2}, ${x2} ${y2}`;
+    }
+
+    function appendText(parent, text, x, y, options = {}) {
+      const textNode = el("text", {
+        x, y, fill: options.fill || "#17211d",
+        "font-size": options.size || 13,
+        "font-weight": options.weight || 600,
+        "text-anchor": options.anchor || "start",
+        class: options.className || "node-title"
+      });
+      const maxChars = options.maxChars || 22;
+      const source = String(text || "");
+      const lines = [];
+      if (source.length <= maxChars) lines.push(source);
+      else {
+        lines.push(source.slice(0, maxChars));
+        lines.push(source.slice(maxChars, maxChars * 2 - 1) + (source.length > maxChars * 2 - 1 ? "…" : ""));
+      }
+      lines.forEach((line, index) => {
+        const tspan = el("tspan", { x, dy: index === 0 ? 0 : (options.lineHeight || 17) });
+        tspan.textContent = line;
+        textNode.appendChild(tspan);
+      });
+      parent.appendChild(textNode);
+      return textNode;
+    }
+
+    function makeNodeGroup(item, position) {
+      const color = effectiveColor(item, position);
+      const isRoot = position.depth === 0;
+      const isOrg = state.layout === "org";
+      const isNight = state.theme === "night";
+      const selected = state.selectedId === item.id;
+      const group = el("g", {
+        class: "mind-node" + (selected ? " selected" : ""),
+        transform: `translate(${position.x - position.w / 2} ${position.y - position.h / 2})`,
+        "data-id": item.id,
+        role: "button",
+        tabindex: "0",
+        "aria-label": item.text
+      });
+
+      let radius = item.shape === "sharp" ? 3 : item.shape === "pill" ? position.h / 2 : (isRoot ? 15 : 11);
+      const rootFill = state.theme === "night" ? color : color;
+      const normalFill = isNight ? "#2c3732" : "#ffffff";
+      const surface = el("rect", {
+        class: "node-surface",
+        width: position.w, height: position.h, rx: radius,
+        fill: isRoot ? rootFill : normalFill,
+        stroke: isRoot ? color : (isNight ? "#4a5750" : "#d9e0dc"),
+        "stroke-width": isRoot ? 1 : 1
+      });
+      group.appendChild(surface);
+
+      if (!isRoot) {
+        const accent = el("rect", {
+          x: 0, y: isOrg ? 0 : position.h - 4,
+          width: isOrg ? 4 : position.w, height: isOrg ? position.h : 4,
+          rx: isOrg ? 2 : 0, fill: color
+        });
+        group.appendChild(accent);
+      }
+
+      if (isOrg) {
+        const avatarText = (item.icon || item.text || "?").slice(0, 1).toUpperCase();
+        const avatar = el("circle", { cx: 29, cy: 31, r: 17, fill: isRoot ? "rgba(255,255,255,.2)" : color });
+        group.appendChild(avatar);
+        appendText(group, avatarText, 29, 36, { fill: "#fff", size: 13, weight: 750, anchor: "middle", maxChars: 1 });
+        appendText(group, item.text, 56, 27, { fill: isRoot ? "#fff" : (isNight ? "#f5f8f6" : "#17211d"), size: 14, weight: 750, maxChars: 17 });
+        appendText(group, item.role || (isRoot ? "负责人" : "待设置职位"), 56, 47, { fill: isRoot ? "rgba(255,255,255,.82)" : (isNight ? "#b7c2bc" : "#65716b"), size: 11, weight: 500, maxChars: 24, className: "node-meta" });
+        const deptFill = isRoot ? "rgba(255,255,255,.16)" : (isNight ? "#39463f" : "#f0f3f1");
+        const deptText = item.department || "未分配部门";
+        const deptWidth = Math.min(position.w - 24, 28 + deptText.length * 11);
+        group.appendChild(el("rect", { x: 16, y: 66, width: deptWidth, height: 18, rx: 9, fill: deptFill }));
+        appendText(group, deptText, 16 + deptWidth / 2, 79, { fill: isRoot ? "#fff" : (isNight ? "#c7d1cc" : "#68736d"), size: 9.5, weight: 600, anchor: "middle", maxChars: 22, className: "node-meta" });
+      } else {
+        const textFill = isRoot ? "#fff" : (state.theme === "night" ? "#f6f8f6" : "#17211d");
+        if (item.icon) {
+          const iconBg = isRoot ? "rgba(255,255,255,.18)" : color + "18";
+          group.appendChild(el("rect", { x: 14, y: 15, width: 30, height: 30, rx: 9, fill: iconBg }));
+          appendText(group, item.icon, 29, 35, { fill: isRoot ? "#fff" : color, size: 15, weight: 700, anchor: "middle", maxChars: 2 });
+        }
+        const textX = item.icon ? 53 : 16;
+        const titleY = position.h > 62 ? 29 : 27;
+        appendText(group, item.text, textX, titleY, {
+          fill: textFill, size: isRoot ? 15 : 13, weight: isRoot ? 750 : 650,
+          maxChars: item.icon ? 18 : 23
+        });
+
+        if (item.progress > 0 || item.priority !== "none" || item.note || item.link) {
+          const metaY = position.h - 14;
+          let cursor = textX;
+          if (item.priority !== "none") {
+            const priorityColor = { low: "#4b90b8", medium: "#d29a32", high: "#d85a50" }[item.priority];
+            group.appendChild(el("circle", { cx: cursor + 4, cy: metaY - 3, r: 3, fill: priorityColor }));
+            appendText(group, { low: "低", medium: "中", high: "高" }[item.priority], cursor + 11, metaY, {
+              fill: isRoot ? "rgba(255,255,255,.78)" : (isNight ? "#b9c3be" : "#7a8580"), size: 9, weight: 600, maxChars: 2, className: "node-meta"
+            });
+            cursor += 27;
+          }
+          if (item.note) {
+            appendText(group, "▤", cursor, metaY, { fill: isRoot ? "#fff" : (isNight ? "#b9c3be" : "#8a948f"), size: 10, weight: 600, maxChars: 1, className: "node-meta" });
+            cursor += 18;
+          }
+          if (item.link) {
+            appendText(group, "↗", cursor, metaY, { fill: isRoot ? "#fff" : (isNight ? "#b9c3be" : "#8a948f"), size: 10, weight: 600, maxChars: 1, className: "node-meta" });
+          }
+          if (item.progress > 0) {
+            const trackW = 40;
+            const x = position.w - 16 - trackW;
+            group.appendChild(el("rect", { x, y: metaY - 7, width: trackW, height: 4, rx: 2, fill: isRoot ? "rgba(255,255,255,.25)" : "#e7ebe8" }));
+            group.appendChild(el("rect", { x, y: metaY - 7, width: trackW * item.progress / 100, height: 4, rx: 2, fill: isRoot ? "#fff" : color }));
+          }
+        }
+      }
+
+      if ((item.children || []).length) {
+        let cx, cy;
+        if (state.layout === "org") {
+          cx = position.w / 2; cy = position.h + 11;
+        } else if (position.depth === 0) {
+          cx = position.w + 11; cy = position.h / 2;
+        } else {
+          cx = position.side === "right" ? position.w + 11 : -11; cy = position.h / 2;
+        }
+        const collapse = el("g", { class: "collapse-hit", "data-collapse": item.id, transform: `translate(${cx} ${cy})` });
+        collapse.appendChild(el("circle", { r: 9, fill: "#fff", stroke: "#cbd4cf", "stroke-width": 1 }));
+        appendText(collapse, item.collapsed ? String(item.children.length) : "−", 0, 3.2, { fill: "#6f7b75", size: item.collapsed ? 8 : 12, weight: 700, anchor: "middle", maxChars: 3, className: "node-meta" });
+        group.appendChild(collapse);
+      }
+
+      return group;
+    }
+
+    function renderMap() {
+      if (state.layout === "org") layoutOrg(); else layoutMind();
+      calculateBounds();
+      const layer = $("#diagramLayer");
+      layer.replaceChildren();
+
+      const connectorLayer = el("g", { class: "connectors" });
+      const nodeLayer = el("g", { class: "nodes" });
+
+      walk(state.root, (item, parent) => {
+        const position = positions.get(item.id);
+        if (!position) return;
+        if (parent) {
+          const parentPosition = positions.get(parent.id);
+          if (parentPosition) {
+            const color = effectiveColor(item, position);
+            connectorLayer.appendChild(el("path", {
+              class: "edge",
+              d: edgePath(parentPosition, position),
+              stroke: color,
+              "stroke-width": position.depth === 1 ? 2.4 : 1.65,
+              opacity: state.theme === "night" ? .82 : .72
+            }));
+          }
+        }
+        nodeLayer.appendChild(makeNodeGroup(item, position));
+      });
+
+      layer.append(connectorLayer, nodeLayer);
+      applyView();
+      if (state.firstFit) {
+        state.firstFit = false;
+        requestAnimationFrame(() => fitView(false));
+      }
+    }
+
+    function applyView() {
+      $("#canvasGroup").setAttribute("transform", `translate(${state.view.panX} ${state.view.panY}) scale(${state.view.zoom})`);
+      $("#zoomLabel").textContent = Math.round(state.view.zoom * 100) + "%";
+    }
+
+    function fitView(announce = true) {
+      const svg = $("#stage");
+      const rect = svg.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      const width = bounds.maxX - bounds.minX + 100;
+      const height = bounds.maxY - bounds.minY + 100;
+      const zoom = clamp(Math.min(rect.width / width, rect.height / height), .22, 1.12);
+      const centerX = (bounds.minX + bounds.maxX) / 2;
+      const centerY = (bounds.minY + bounds.maxY) / 2;
+      state.view.zoom = zoom;
+      state.view.panX = rect.width / 2 - centerX * zoom;
+      state.view.panY = rect.height / 2 - centerY * zoom;
+      applyView();
+      if (announce) toast("已适应全部内容");
+    }
+
+    function setZoom(nextZoom, anchorX = null, anchorY = null) {
+      const svgRect = $("#stage").getBoundingClientRect();
+      const oldZoom = state.view.zoom;
+      const zoom = clamp(nextZoom, .2, 2.5);
+      const ax = anchorX ?? svgRect.width / 2;
+      const ay = anchorY ?? svgRect.height / 2;
+      const worldX = (ax - state.view.panX) / oldZoom;
+      const worldY = (ay - state.view.panY) / oldZoom;
+      state.view.zoom = zoom;
+      state.view.panX = ax - worldX * zoom;
+      state.view.panY = ay - worldY * zoom;
+      applyView();
+    }
+
+    function renderOutline() {
+      const container = $("#outlineTree");
+      const query = $("#outlineSearch").value.trim().toLowerCase();
+      container.replaceChildren();
+      const matching = new Set();
+      if (query) {
+        const mark = item => {
+          const selfMatch = [item.text, item.role, item.department, item.note].join(" ").toLowerCase().includes(query);
+          const childMatch = (item.children || []).some(mark);
+          if (selfMatch || childMatch) matching.add(item.id);
+          return selfMatch || childMatch;
+        };
+        mark(state.root);
+      }
+
+      const renderItem = (item, depth) => {
+        if (query && !matching.has(item.id)) return;
+        const row = document.createElement("div");
+        row.className = "outline-row" + (state.selectedId === item.id ? " selected" : "");
+        row.style.paddingLeft = (7 + depth * 14) + "px";
+        row.dataset.id = item.id;
+        row.setAttribute("role", "treeitem");
+        row.innerHTML = `
+          <span class="outline-toggle">${item.children.length ? (item.collapsed ? "▶" : "▼") : ""}</span>
+          <span class="outline-icon">${safeText(item.icon || (state.layout === "org" ? "◉" : depth === 0 ? "●" : "○"))}</span>
+          <span class="outline-text"></span>
+          ${item.children.length ? `<span class="outline-count">${item.children.length}</span>` : ""}
+        `;
+        $(".outline-text", row).textContent = item.text;
+        row.addEventListener("click", event => {
+          if (event.target.closest(".outline-toggle") && item.children.length) {
+            mutate(() => item.collapsed = !item.collapsed);
+          } else {
+            selectNode(item.id, true);
+          }
+        });
+        container.appendChild(row);
+        if (!item.collapsed || query) item.children.forEach(child => renderItem(child, depth + 1));
+      };
+      renderItem(state.root, 0);
+      if (!container.children.length) {
+        container.innerHTML = `<div class="empty-search">没有找到“${safeText(query)}”<br>试试其他关键词</div>`;
+      }
+      $("#nodeCount").textContent = countNodes() + " 个节点";
+    }
+
+    function fieldHTML(label, id, value, type = "text", placeholder = "") {
+      if (type === "textarea") {
+        return `<div class="field"><label for="${id}">${label}</label><textarea id="${id}" placeholder="${escapeHTML(placeholder)}">${escapeHTML(value)}</textarea></div>`;
+      }
+      return `<div class="field"><label for="${id}">${label}</label><input id="${id}" type="${type}" value="${escapeHTML(value)}" placeholder="${escapeHTML(placeholder)}"></div>`;
+    }
+
+    function renderInspector() {
+      const inspector = $("#inspector");
+      const found = findNode(state.selectedId);
+      if (!found) {
+        inspector.innerHTML = `<div class="inspector-empty"><div class="empty-illustration">⌁</div>选择一个节点<br>在这里编辑内容与样式</div>`;
+        $("#selectedDepth").textContent = "未选择";
+        return;
+      }
+      const item = found.node;
+      $("#selectedDepth").textContent = found.depth === 0 ? "中心主题" : `第 ${found.depth} 层`;
+      const priorityOptions = [
+        ["none", "无优先级"], ["low", "低优先级"], ["medium", "中优先级"], ["high", "高优先级"]
+      ].map(([value, label]) => `<option value="${value}" ${item.priority === value ? "selected" : ""}>${label}</option>`).join("");
+      const shapeOptions = [
+        ["round", "圆角矩形"], ["pill", "胶囊形"], ["sharp", "直角矩形"]
+      ].map(([value, label]) => `<option value="${value}" ${item.shape === value ? "selected" : ""}>${label}</option>`).join("");
+
+      inspector.innerHTML = `
+        <div class="section">
+          <div class="section-title"><span>节点内容</span><span>#${item.id.slice(-5)}</span></div>
+          ${fieldHTML("主题文字", "fieldText", item.text, "text", "输入主题")}
+          ${fieldHTML("图标 / Emoji", "fieldIcon", item.icon, "text", "例如：✦ 或 🚀")}
+          ${fieldHTML("备注", "fieldNote", item.note, "textarea", "添加背景信息、结论或待办…")}
+          ${fieldHTML("链接", "fieldLink", item.link, "url", "https://")}
+        </div>
+        ${state.layout === "org" ? `
+        <div class="section">
+          <div class="section-title"><span>组织信息</span></div>
+          ${fieldHTML("职位 / 角色", "fieldRole", item.role, "text", "例如：产品总监")}
+          ${fieldHTML("部门", "fieldDepartment", item.department, "text", "例如：产品中心")}
+          ${fieldHTML("邮箱", "fieldEmail", item.email, "email", "name@company.com")}
+        </div>` : ""}
+        <div class="section">
+          <div class="section-title"><span>状态</span></div>
+          <div class="field-grid">
+            <div class="field"><label for="fieldPriority">优先级</label><select id="fieldPriority">${priorityOptions}</select></div>
+            <div class="field"><label for="fieldShape">节点形状</label><select id="fieldShape">${shapeOptions}</select></div>
+          </div>
+          <div class="field"><label for="fieldProgress">完成进度</label>
+            <div class="progress-wrap"><input id="fieldProgress" type="range" min="0" max="100" step="5" value="${item.progress}"><span class="progress-value" id="progressValue">${item.progress}%</span></div>
+          </div>
+        </div>
+        <div class="section">
+          <div class="section-title"><span>强调色</span><span>继承分支</span></div>
+          <div class="color-row">
+            <button class="color-swatch ${!item.color ? "active" : ""}" data-color="" style="background:linear-gradient(135deg,#bbb 0 45%,#fff 45% 55%,#777 55%)" title="继承分支颜色"></button>
+            ${palette.map(color => `<button class="color-swatch ${item.color === color ? "active" : ""}" data-color="${color}" style="background:${color}" title="${color}"></button>`).join("")}
+          </div>
+        </div>
+        <div class="section">
+          <div class="section-title"><span>分支设置</span></div>
+          <div class="setting-toggle"><span>折叠子节点</span><button class="switch ${item.collapsed ? "on" : ""}" id="fieldCollapsed" aria-label="折叠子节点"></button></div>
+          ${found.depth === 1 && state.layout === "mind" ? `<div class="field" style="margin-top:10px"><label for="fieldSide">分支方向</label><select id="fieldSide"><option value="left" ${item.side === "left" ? "selected" : ""}>左侧</option><option value="right" ${item.side === "right" ? "selected" : ""}>右侧</option></select></div>` : ""}
+        </div>
+        <div class="section">
+          <div class="section-title"><span>画布样式</span></div>
+          <div class="field-grid">
+            <div class="field"><label for="fieldTheme">背景主题</label>
+              <select id="fieldTheme">
+                <option value="paper" ${state.theme === "paper" ? "selected" : ""}>浅灰点阵</option>
+                <option value="white" ${state.theme === "white" ? "selected" : ""}>纯白画布</option>
+                <option value="warm" ${state.theme === "warm" ? "selected" : ""}>暖色纸张</option>
+                <option value="night" ${state.theme === "night" ? "selected" : ""}>深色专注</option>
+              </select>
+            </div>
+            <div class="field"><label for="fieldLineStyle">连接线</label>
+              <select id="fieldLineStyle">
+                <option value="curve" ${state.lineStyle === "curve" ? "selected" : ""}>平滑曲线</option>
+                <option value="elbow" ${state.lineStyle === "elbow" ? "selected" : ""}>直角折线</option>
+                <option value="straight" ${state.lineStyle === "straight" ? "selected" : ""}>简洁直线</option>
+              </select>
+            </div>
+          </div>
+        </div>
+        <div class="section">
+          <button class="button danger" id="inspectorDelete" style="width:100%" ${found.depth === 0 ? "disabled" : ""}>⌫ 删除此节点</button>
+        </div>
+      `;
+
+      const bindChange = (id, property, transform = value => value) => {
+        const input = $("#" + id);
+        if (!input) return;
+        input.addEventListener("change", () => mutate(() => item[property] = transform(input.value)));
+      };
+      bindChange("fieldText", "text", value => safeText(value.trim() || "未命名主题").slice(0, 160));
+      bindChange("fieldIcon", "icon", value => safeText(value.trim()).slice(0, 4));
+      bindChange("fieldNote", "note", value => value.slice(0, 5000));
+      bindChange("fieldLink", "link", value => value.trim().slice(0, 1000));
+      bindChange("fieldRole", "role", value => safeText(value).slice(0, 120));
+      bindChange("fieldDepartment", "department", value => safeText(value).slice(0, 120));
+      bindChange("fieldEmail", "email", value => safeText(value).slice(0, 180));
+      bindChange("fieldPriority", "priority");
+      bindChange("fieldShape", "shape");
+      bindChange("fieldSide", "side");
+      const themeField = $("#fieldTheme");
+      themeField?.addEventListener("change", () => mutate(() => state.theme = themeField.value));
+      const lineField = $("#fieldLineStyle");
+      lineField?.addEventListener("change", () => mutate(() => state.lineStyle = lineField.value));
+      const progress = $("#fieldProgress");
+      if (progress) {
+        progress.addEventListener("input", () => $("#progressValue").textContent = progress.value + "%");
+        progress.addEventListener("change", () => mutate(() => item.progress = Number(progress.value)));
+      }
+      $$(".color-swatch", inspector).forEach(button => button.addEventListener("click", () => mutate(() => item.color = button.dataset.color)));
+      $("#fieldCollapsed")?.addEventListener("click", () => mutate(() => item.collapsed = !item.collapsed));
+      $("#inspectorDelete")?.addEventListener("click", deleteSelected);
+    }
+
+    function renderDocumentSettings() {
+      $("#docTitle").value = state.title;
+      $("#mindLayoutBtn").classList.toggle("active", state.layout === "mind");
+      $("#orgLayoutBtn").classList.toggle("active", state.layout === "org");
+      $("#layoutBadge").textContent = state.layout === "mind" ? "左右发散" : "自上而下";
+      $("#canvasSummary").textContent = state.layout === "mind" ? "拖动空白处平移画布" : "组织层级自动对齐";
+      const shell = $("#canvasShell");
+      shell.classList.remove("theme-white", "theme-night", "theme-warm");
+      if (state.theme !== "paper") shell.classList.add("theme-" + state.theme);
+      $("#undoBtn").disabled = !undoStack.length;
+      $("#redoBtn").disabled = !redoStack.length;
+      const found = findNode(state.selectedId);
+      $("#deleteBtn").disabled = !found || found.depth === 0;
+      $("#collapseBtn").disabled = !found || !found.node.children.length;
+    }
+
+    function renderAll() {
+      renderMap();
+      renderOutline();
+      renderInspector();
+      renderDocumentSettings();
+    }
+
+    function selectNode(id, focus = false) {
+      if (!findNode(id)) return;
+      state.selectedId = id;
+      renderAll();
+      if (focus) centerNode(id);
+    }
+
+    function centerNode(id) {
+      const position = positions.get(id);
+      if (!position) return;
+      const rect = $("#stage").getBoundingClientRect();
+      state.view.panX = rect.width / 2 - position.x * state.view.zoom;
+      state.view.panY = rect.height / 2 - position.y * state.view.zoom;
+      applyView();
+    }
+
+    function addChild() {
+      const found = findNode(state.selectedId) || findNode(state.root.id);
+      if (!found) return;
+      let newItem;
+      mutate(() => {
+        newItem = node(state.layout === "org" ? "新成员" : "新主题", [], state.layout === "org" ? { role: "待设置职位" } : {});
+        if (found.depth === 0 && state.layout === "mind") {
+          const leftCount = found.node.children.filter(child => child.side === "left").length;
+          const rightCount = found.node.children.filter(child => child.side === "right").length;
+          newItem.side = rightCount <= leftCount ? "right" : "left";
+        }
+        found.node.collapsed = false;
+        found.node.children.push(newItem);
+        state.selectedId = newItem.id;
+      });
+      setTimeout(() => openQuickEditor(newItem.id), 30);
+    }
+
+    function addSibling() {
+      const found = findNode(state.selectedId);
+      if (!found) return;
+      if (!found.parent) return addChild();
+      let newItem;
+      mutate(() => {
+        newItem = node(state.layout === "org" ? "新成员" : "新主题", [], state.layout === "org" ? { role: "待设置职位" } : { side: found.node.side });
+        const index = found.parent.children.findIndex(child => child.id === found.node.id);
+        found.parent.children.splice(index + 1, 0, newItem);
+        state.selectedId = newItem.id;
+      });
+      setTimeout(() => openQuickEditor(newItem.id), 30);
+    }
+
+    function deleteSelected() {
+      const found = findNode(state.selectedId);
+      if (!found || !found.parent) {
+        toast("中心主题不能删除", "warn");
+        return;
+      }
+      const parentId = found.parent.id;
+      const removedCount = (() => { let n = 0; walk(found.node, () => n++); return n; })();
+      mutate(() => {
+        found.parent.children = found.parent.children.filter(child => child.id !== found.node.id);
+        state.selectedId = parentId;
+      });
+      toast(removedCount > 1 ? `已删除该分支的 ${removedCount} 个节点` : "已删除节点");
+    }
+
+    function duplicateSelected() {
+      const found = findNode(state.selectedId);
+      if (!found) return;
+      if (!found.parent) {
+        toast("中心主题不能复制为同级", "warn");
+        return;
+      }
+      mutate(() => {
+        const copy = normalizeNode(clone(found.node));
+        copy.text += "（副本）";
+        const index = found.parent.children.findIndex(child => child.id === found.node.id);
+        found.parent.children.splice(index + 1, 0, copy);
+        state.selectedId = copy.id;
+      });
+      toast("已复制所选分支");
+    }
+
+    function toggleCollapse() {
+      const found = findNode(state.selectedId);
+      if (!found || !found.node.children.length) return;
+      mutate(() => found.node.collapsed = !found.node.collapsed);
+    }
+
+    function reparentNode(sourceId, targetId) {
+      const source = findNode(sourceId);
+      const target = findNode(targetId);
+      if (!source?.parent || !target || sourceId === targetId || containsNode(source.node, targetId)) {
+        toast("无法移动到这个位置", "warn");
+        return;
+      }
+      mutate(() => {
+        source.parent.children = source.parent.children.filter(child => child.id !== sourceId);
+        target.node.children.push(source.node);
+        target.node.collapsed = false;
+        if (state.layout === "mind") {
+          const targetPosition = positions.get(targetId);
+          source.node.side = target.depth === 0 ? (target.node.children.length % 2 ? "right" : "left") : (targetPosition?.side || "right");
+        }
+        state.selectedId = sourceId;
+      });
+      toast(`已移动到“${target.node.text}”下`);
+    }
+
+    function openQuickEditor(id, clientX = null, clientY = null) {
+      const found = findNode(id);
+      const position = positions.get(id);
+      if (!found || !position) return;
+      state.selectedId = id;
+      const editor = $("#quickEditor");
+      const shellRect = $("#canvasShell").getBoundingClientRect();
+      const screenX = clientX !== null ? clientX - shellRect.left : state.view.panX + position.x * state.view.zoom;
+      const screenY = clientY !== null ? clientY - shellRect.top : state.view.panY + position.y * state.view.zoom;
+      editor.value = found.node.text;
+      editor.style.left = clamp(screenX - 105, 8, shellRect.width - 218) + "px";
+      editor.style.top = clamp(screenY - 18, 8, shellRect.height - 48) + "px";
+      editor.style.display = "block";
+      editor.dataset.id = id;
+      editor.focus();
+      editor.select();
+    }
+
+    function closeQuickEditor(commit = true) {
+      const editor = $("#quickEditor");
+      if (editor.style.display === "none" || !editor.dataset.id) return;
+      const found = findNode(editor.dataset.id);
+      const value = safeText(editor.value.trim() || "未命名主题").slice(0, 160);
+      editor.style.display = "none";
+      const id = editor.dataset.id;
+      editor.dataset.id = "";
+      if (commit && found && value !== found.node.text) {
+        mutate(() => {
+          const current = findNode(id);
+          if (current) current.node.text = value;
+        });
+      }
+    }
+
+    function toast(message, type = "ok") {
+      const box = document.createElement("div");
+      box.className = "toast " + type;
+      box.textContent = message;
+      $("#toastStack").appendChild(box);
+      setTimeout(() => {
+        box.classList.add("out");
+        setTimeout(() => box.remove(), 220);
+      }, 2300);
+    }
+
+    function openPopover(popover, anchor) {
+      closePopovers();
+      const rect = anchor.getBoundingClientRect();
+      popover.classList.add("open");
+      const width = popover.offsetWidth;
+      const left = clamp(rect.right - width, 8, window.innerWidth - width - 8);
+      popover.style.left = left + "px";
+      popover.style.top = (rect.bottom + 7) + "px";
+      anchor.setAttribute("aria-expanded", "true");
+    }
+
+    function closePopovers() {
+      $$(".popover.open").forEach(popover => popover.classList.remove("open"));
+      $("#exportBtn").setAttribute("aria-expanded", "false");
+    }
+
+    function openContextMenu(event, id) {
+      state.selectedId = id;
+      renderAll();
+      closePopovers();
+      const menu = $("#contextMenu");
+      menu.classList.add("open");
+      menu.style.left = clamp(event.clientX, 8, window.innerWidth - 190) + "px";
+      menu.style.top = clamp(event.clientY, 8, window.innerHeight - 270) + "px";
+      lastContextPoint = { x: event.clientX, y: event.clientY };
+    }
+
+    function openModal(id) {
+      closePopovers();
+      $("#" + id).classList.add("open");
+    }
+
+    function closeModal(id) {
+      $("#" + id).classList.remove("open");
+    }
+
+    function switchLayout(layout) {
+      if (state.layout === layout) return;
+      mutate(() => {
+        state.layout = layout;
+        state.lineStyle = layout === "org" ? "elbow" : "curve";
+        if (layout === "org") {
+          walk(state.root, item => item.collapsed = false);
+        }
+        state.firstFit = true;
+      });
+      toast(layout === "org" ? "已切换为组织架构布局" : "已切换为思维导图布局");
+    }
+
+    function useTemplate(name) {
+      const factory = templates[name];
+      if (!factory) return;
+      undoStack.push(coreSnapshot());
+      redoStack = [];
+      applySnapshot(factory(), false);
+      closeModal("templatesModal");
+      schedulePersist();
+      renderAll();
+      toast("模板已载入，可继续自由编辑");
+    }
+
+    function downloadBlob(blob, filename) {
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = filename;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1200);
+    }
+
+    function exportJSON() {
+      const data = JSON.parse(coreSnapshot());
+      data.exportedAt = new Date().toISOString();
+      downloadBlob(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }), fileSafe(state.title) + ".json");
+      toast("JSON 已导出");
+    }
+
+    function buildSVGString() {
+      const pad = 54;
+      const width = Math.ceil(bounds.maxX - bounds.minX + pad * 2);
+      const height = Math.ceil(bounds.maxY - bounds.minY + pad * 2);
+      const cloneLayer = $("#diagramLayer").cloneNode(true);
+      cloneLayer.querySelectorAll(".selected").forEach(node => node.classList.remove("selected"));
+      cloneLayer.setAttribute("transform", `translate(${-bounds.minX + pad} ${-bounds.minY + pad})`);
+      const bg = state.theme === "night" ? "#202925" : state.theme === "warm" ? "#f8f3e8" : state.theme === "white" ? "#ffffff" : "#f4f6f3";
+      const style = `
+        .edge{fill:none;stroke-linecap:round}
+        .mind-node{font-family:Inter,"PingFang SC","Microsoft YaHei",Arial,sans-serif}
+        .node-title,.node-meta{font-family:Inter,"PingFang SC","Microsoft YaHei",Arial,sans-serif}
+      `;
+      const serializer = new XMLSerializer();
+      return `<svg xmlns="${SVG_NS}" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">
+        <rect width="100%" height="100%" fill="${bg}"/>
+        <style>${style}</style>
+        ${serializer.serializeToString(cloneLayer)}
+      </svg>`;
+    }
+
+    function exportSVG() {
+      downloadBlob(new Blob([buildSVGString()], { type: "image/svg+xml;charset=utf-8" }), fileSafe(state.title) + ".svg");
+      toast("SVG 矢量图已导出");
+    }
+
+    function exportPNG() {
+      const svgString = buildSVGString();
+      const svgBlob = new Blob([svgString], { type: "image/svg+xml;charset=utf-8" });
+      const url = URL.createObjectURL(svgBlob);
+      const image = new Image();
+      image.onload = () => {
+        const maxSide = 8192;
+        const ratio = Math.min(2, maxSide / Math.max(image.width, image.height));
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.max(1, Math.round(image.width * ratio));
+        canvas.height = Math.max(1, Math.round(image.height * ratio));
+        const context = canvas.getContext("2d");
+        context.scale(ratio, ratio);
+        context.drawImage(image, 0, 0);
+        canvas.toBlob(blob => {
+          if (blob) {
+            downloadBlob(blob, fileSafe(state.title) + ".png");
+            toast("高清 PNG 图片已导出");
+          }
+        }, "image/png");
+        URL.revokeObjectURL(url);
+      };
+      image.onerror = () => {
+        URL.revokeObjectURL(url);
+        toast("图片生成失败，请改用 SVG", "warn");
+      };
+      image.src = url;
+    }
+
+    function escapeHTML(value) {
+      return String(value ?? "").replace(/[&<>"']/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[char]));
+    }
+
+    function exportHTML() {
+      const svg = buildSVGString().replace(/<\?xml[^>]*>/, "");
+      const html = `<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${escapeHTML(state.title)}</title>
+<style>html,body{margin:0;min-height:100%;background:#eef1ee;font-family:Inter,"PingFang SC","Microsoft YaHei",sans-serif;color:#17211d}header{height:62px;display:flex;align-items:center;justify-content:space-between;padding:0 24px;background:#fff;border-bottom:1px solid #dfe5e1}h1{font-size:16px;margin:0}.tag{font-size:11px;color:#176b52;background:#e7f3ed;padding:5px 9px;border-radius:999px}.board{padding:24px;overflow:auto;text-align:center}.board svg{max-width:none;height:auto;border-radius:14px;box-shadow:0 12px 40px rgba(20,35,27,.12)}footer{text-align:center;color:#7a8580;padding:0 20px 25px;font-size:11px}</style>
+</head><body><header><h1>${escapeHTML(state.title)}</h1><span class="tag">${state.layout === "org" ? "组织架构" : "思维导图"}</span></header><main class="board">${svg}</main><footer>由 EasyMind 导出 · ${new Date().toLocaleString("zh-CN")}</footer></body></html>`;
+      downloadBlob(new Blob([html], { type: "text/html;charset=utf-8" }), fileSafe(state.title) + ".html");
+      toast("可分享的 HTML 网页已导出");
+    }
+
+    function exportMarkdown() {
+      const lines = [`# ${state.title}`, ""];
+      const render = (item, depth) => {
+        const prefix = depth === 0 ? "##" : "  ".repeat(Math.max(0, depth - 1)) + "-";
+        let label = item.icon ? `${item.icon} ${item.text}` : item.text;
+        if (item.role) label += ` — ${item.role}`;
+        lines.push(`${prefix} ${label}`);
+        if (item.department) lines.push(`${"  ".repeat(depth + 1)}> 部门：${item.department}`);
+        if (item.note) lines.push(`${"  ".repeat(depth + 1)}${item.note.replace(/\n/g, " ")}`);
+        if (item.link) lines.push(`${"  ".repeat(depth + 1)}[相关链接](${item.link})`);
+        if (item.progress > 0) lines.push(`${"  ".repeat(depth + 1)}进度：${item.progress}%`);
+        item.children.forEach(child => render(child, depth + 1));
+      };
+      render(state.root, 0);
+      downloadBlob(new Blob([lines.join("\n")], { type: "text/markdown;charset=utf-8" }), fileSafe(state.title) + ".md");
+      toast("Markdown 大纲已导出");
+    }
+
+    function handleExport(format) {
+      closePopovers();
+      ({ json: exportJSON, svg: exportSVG, png: exportPNG, html: exportHTML, md: exportMarkdown })[format]?.();
+    }
+
+    async function importJSON(file) {
+      if (!file) return;
+      if (file.size > 10 * 1024 * 1024) {
+        toast("文件过大，请选择 10MB 以内的 JSON", "warn");
+        return;
+      }
+      try {
+        const text = await file.text();
+        const data = JSON.parse(text);
+        const root = data.root || data;
+        if (!root || typeof root !== "object") throw new Error("missing root");
+        undoStack.push(coreSnapshot());
+        redoStack = [];
+        applySnapshot({
+          title: data.title || file.name.replace(/\.json$/i, ""),
+          layout: data.layout,
+          theme: data.theme,
+          lineStyle: data.lineStyle,
+          root
+        }, false);
+        schedulePersist();
+        renderAll();
+        toast(`已导入 ${countNodes()} 个节点`);
+      } catch {
+        toast("无法导入：JSON 结构无效", "warn");
+      } finally {
+        $("#fileInput").value = "";
+      }
+    }
+
+    function pointerToWorld(event) {
+      const rect = $("#stage").getBoundingClientRect();
+      return {
+        x: (event.clientX - rect.left - state.view.panX) / state.view.zoom,
+        y: (event.clientY - rect.top - state.view.panY) / state.view.zoom
+      };
+    }
+
+    function setupCanvasEvents() {
+      const stage = $("#stage");
+
+      stage.addEventListener("pointerdown", event => {
+        if (event.button !== 0) return;
+        closePopovers();
+        closeQuickEditor();
+        const nodeGroup = event.target.closest(".mind-node");
+        const collapse = event.target.closest("[data-collapse]");
+        if (collapse) {
+          event.stopPropagation();
+          const found = findNode(collapse.dataset.collapse);
+          if (found) mutate(() => found.node.collapsed = !found.node.collapsed);
+          return;
+        }
+        if (nodeGroup) {
+          const id = nodeGroup.dataset.id;
+          state.selectedId = id;
+          renderAll();
+          dragging = {
+            type: "node", id,
+            startX: event.clientX, startY: event.clientY,
+            originTransform: nodeGroup.getAttribute("transform"),
+            moved: false, targetId: null
+          };
+          stage.setPointerCapture(event.pointerId);
+          return;
+        }
+        dragging = {
+          type: "pan", startX: event.clientX, startY: event.clientY,
+          panX: state.view.panX, panY: state.view.panY
+        };
+        stage.classList.add("panning");
+        stage.setPointerCapture(event.pointerId);
+      });
+
+      stage.addEventListener("pointermove", event => {
+        if (!dragging) return;
+        if (dragging.type === "pan") {
+          state.view.panX = dragging.panX + event.clientX - dragging.startX;
+          state.view.panY = dragging.panY + event.clientY - dragging.startY;
+          applyView();
+          return;
+        }
+        const dx = (event.clientX - dragging.startX) / state.view.zoom;
+        const dy = (event.clientY - dragging.startY) / state.view.zoom;
+        if (Math.hypot(dx, dy) > 5) dragging.moved = true;
+        if (!dragging.moved) return;
+        stage.classList.add("node-dragging");
+        const sourceGroup = $(`.mind-node[data-id="${CSS.escape(dragging.id)}"]`);
+        if (sourceGroup) {
+          sourceGroup.classList.add("drag-origin");
+          const position = positions.get(dragging.id);
+          sourceGroup.setAttribute("transform", `translate(${position.x - position.w / 2 + dx} ${position.y - position.h / 2 + dy})`);
+        }
+        $$(".mind-node.drop-target").forEach(node => node.classList.remove("drop-target"));
+        const elements = document.elementsFromPoint(event.clientX, event.clientY);
+        const targetGroup = elements.map(element => element.closest?.(".mind-node")).find(group => group && group.dataset.id !== dragging.id);
+        const source = findNode(dragging.id);
+        const valid = targetGroup && source?.parent && !containsNode(source.node, targetGroup.dataset.id);
+        dragging.targetId = valid ? targetGroup.dataset.id : null;
+        if (valid) targetGroup.classList.add("drop-target");
+      });
+
+      const endPointer = event => {
+        if (!dragging) return;
+        const action = dragging;
+        dragging = null;
+        stage.classList.remove("panning", "node-dragging");
+        $$(".mind-node.drop-target,.mind-node.drag-origin").forEach(node => node.classList.remove("drop-target", "drag-origin"));
+        if (stage.hasPointerCapture(event.pointerId)) stage.releasePointerCapture(event.pointerId);
+        if (action.type === "node") {
+          if (action.moved && action.targetId) reparentNode(action.id, action.targetId);
+          else renderAll();
+        }
+      };
+      stage.addEventListener("pointerup", endPointer);
+      stage.addEventListener("pointercancel", endPointer);
+
+      stage.addEventListener("dblclick", event => {
+        const group = event.target.closest(".mind-node");
+        if (group) openQuickEditor(group.dataset.id, event.clientX, event.clientY);
+      });
+
+      stage.addEventListener("contextmenu", event => {
+        const group = event.target.closest(".mind-node");
+        if (!group) return;
+        event.preventDefault();
+        openContextMenu(event, group.dataset.id);
+      });
+
+      stage.addEventListener("wheel", event => {
+        event.preventDefault();
+        const rect = stage.getBoundingClientRect();
+        const factor = Math.exp(-event.deltaY * .0013);
+        setZoom(state.view.zoom * factor, event.clientX - rect.left, event.clientY - rect.top);
+      }, { passive: false });
+    }
+
+    function setupUIEvents() {
+      $("#docTitle").addEventListener("change", event => mutate(() => state.title = safeText(event.target.value.trim() || "未命名思维导图").slice(0, 120)));
+      $("#undoBtn").addEventListener("click", undo);
+      $("#redoBtn").addEventListener("click", redo);
+      $("#addChildBtn").addEventListener("click", addChild);
+      $("#addSiblingBtn").addEventListener("click", addSibling);
+      $("#deleteBtn").addEventListener("click", deleteSelected);
+      $("#collapseBtn").addEventListener("click", toggleCollapse);
+      $("#fitBtn").addEventListener("click", () => fitView());
+      $("#mindLayoutBtn").addEventListener("click", () => switchLayout("mind"));
+      $("#orgLayoutBtn").addEventListener("click", () => switchLayout("org"));
+      $("#templatesBtn").addEventListener("click", () => openModal("templatesModal"));
+      $("#templateCard").addEventListener("click", () => openModal("templatesModal"));
+      $("#templateCard").addEventListener("keydown", event => { if (event.key === "Enter") openModal("templatesModal"); });
+      $("#shortcutsBtn").addEventListener("click", () => openModal("shortcutsModal"));
+      $("#importBtn").addEventListener("click", () => $("#fileInput").click());
+      $("#fileInput").addEventListener("change", event => importJSON(event.target.files[0]));
+      $("#exportBtn").addEventListener("click", event => {
+        event.stopPropagation();
+        const menu = $("#exportMenu");
+        if (menu.classList.contains("open")) closePopovers(); else openPopover(menu, event.currentTarget);
+      });
+      $$("[data-export]").forEach(button => button.addEventListener("click", () => handleExport(button.dataset.export)));
+      $$(".template-option").forEach(button => button.addEventListener("click", () => useTemplate(button.dataset.template)));
+      $$("[data-close]").forEach(button => button.addEventListener("click", () => closeModal(button.dataset.close)));
+      $$(".modal-backdrop").forEach(backdrop => backdrop.addEventListener("click", event => {
+        if (event.target === backdrop) backdrop.classList.remove("open");
+      }));
+      $("#outlineSearch").addEventListener("input", renderOutline);
+      $("#zoomInBtn").addEventListener("click", () => setZoom(state.view.zoom * 1.15));
+      $("#zoomOutBtn").addEventListener("click", () => setZoom(state.view.zoom / 1.15));
+
+      $("#quickEditor").addEventListener("keydown", event => {
+        if (event.key === "Enter") { event.preventDefault(); closeQuickEditor(true); }
+        if (event.key === "Escape") { event.preventDefault(); closeQuickEditor(false); }
+      });
+      $("#quickEditor").addEventListener("blur", () => closeQuickEditor(true));
+
+      $("#contextMenu").addEventListener("click", event => {
+        const action = event.target.closest("[data-action]")?.dataset.action;
+        closePopovers();
+        if (!action) return;
+        if (action === "edit") openQuickEditor(state.selectedId, lastContextPoint?.x, lastContextPoint?.y);
+        if (action === "child") addChild();
+        if (action === "sibling") addSibling();
+        if (action === "duplicate") duplicateSelected();
+        if (action === "collapse") toggleCollapse();
+        if (action === "delete") deleteSelected();
+      });
+
+      document.addEventListener("pointerdown", event => {
+        if (!event.target.closest(".popover") && !event.target.closest("#exportBtn")) closePopovers();
+      });
+      window.addEventListener("resize", () => {
+        applyView();
+      });
+      window.addEventListener("beforeunload", () => {
+        try { localStorage.setItem(STORAGE_KEY, coreSnapshot()); } catch {}
+      });
+
+      document.addEventListener("keydown", event => {
+        const editing = /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName) || document.activeElement?.isContentEditable;
+        if (event.key === "Escape") {
+          closePopovers();
+          $$(".modal-backdrop.open").forEach(modal => modal.classList.remove("open"));
+          closeQuickEditor(false);
+          return;
+        }
+        if (editing) return;
+        const ctrl = event.ctrlKey || event.metaKey;
+        if (ctrl && event.key.toLowerCase() === "z") {
+          event.preventDefault();
+          event.shiftKey ? redo() : undo();
+        } else if (ctrl && event.key.toLowerCase() === "y") {
+          event.preventDefault(); redo();
+        } else if (ctrl && event.key.toLowerCase() === "d") {
+          event.preventDefault(); duplicateSelected();
+        } else if (ctrl && event.key === "0") {
+          event.preventDefault(); fitView();
+        } else if (event.key === "Tab") {
+          event.preventDefault(); addChild();
+        } else if (event.key === "Enter") {
+          event.preventDefault(); addSibling();
+        } else if (event.key === "Delete" || event.key === "Backspace") {
+          event.preventDefault(); deleteSelected();
+        } else if (event.key === "F2") {
+          event.preventDefault(); openQuickEditor(state.selectedId);
+        }
+      });
+    }
+
+    loadLocal();
+    setupCanvasEvents();
+    setupUIEvents();
+    renderAll();
+    schedulePersist();
+    setTimeout(() => $("#canvasTip").classList.add("hidden"), 6500);
+  })();
+  </script>
+</body>
+</html>
