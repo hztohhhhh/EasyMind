@@ -4,7 +4,7 @@ EasyMind 是一款完全运行在浏览器中的专业思维导图与组织架�
 
 ## 在线体验
 
-[打开 EasyMind](https://hztohhhhh.github.io/EasyMind/)
+[打开 EasyMind](https://hztohhhhh.github.io/EasyMind/EasyMind.html)
 
 ## 主要功能
 
